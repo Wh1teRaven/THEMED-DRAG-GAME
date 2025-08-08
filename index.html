@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego de Gramática Temático</title>
+    <style>
+        :root {
+            --dark-bg: #121212;
+            --dark-card: #1e1e1e;
+            --text-primary: #e0e0e0;
+            --text-instructions: #b3b3b3;
+            --star-empty: #444;
+            --star-filled: #f1c40f;
+            --success-text: #2ecc71;
+            --failure-text: #e74c3c;
+            /* Colores para Dificultad */
+            --easy-bg: #f1c40f; --easy-hover: #f39c12;
+            --medium-bg: #00bcd4; --medium-hover: #0097a7;
+            --hard-bg: #795548; --hard-hover: #5d4037;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--dark-bg);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        .game-container {
+            background-color: var(--dark-card);
+            border: 1px solid #333;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7);
+            padding: 30px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+        .screen { display: none; }
+        .screen.active { display: block; }
+        h2 { font-size: 2em; margin-top: 0; }
+        p { color: var(--text-instructions); font-size: 1.1em; line-height: 1.6; }
+        
+        .stars-container {
+            font-size: 2em; margin-bottom: 20px; color: var(--star-empty); letter-spacing: 5px;
+        }
+        .stars-container .star.earned {
+            color: var(--star-filled); transform: scale(1.2); transition: color 0.3s, transform 0.3s;
+        }
+        .drag-item {
+            background-color: #4a4a4a; color: white; padding: 20px 30px; border-radius: 10px;
+            font-size: 1.5em; font-weight: bold; margin: 20px auto; cursor: grab; transition: opacity 0.3s, transform 0.2s;
+        }
+        .drag-item.dragging { opacity: 0.5; cursor: grabbing; transform: scale(0.95); }
+
+        .drop-zones-container {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 15px; margin-top: 30px;
+        }
+        .drop-zone {
+            background-color: #2c2c2c; border: 3px dashed #444; border-radius: 10px;
+            padding: 25px 15px; font-size: 1.5em; font-weight: bold;
+            color: var(--text-instructions); transition: all 0.3s;
+        }
+        .drop-zone.drag-over { background-color: #3d3d3d; transform: translateY(-5px); }
+        .feedback {
+            margin-top: 25px; font-weight: bold; font-size: 1.3em; min-height: 30px;
+        }
+        .feedback.correct { color: var(--success-text); }
+        .feedback.incorrect { color: var(--failure-text); }
+        
+        .button {
+            display: block; width: 80%; text-align: center; margin: 15px auto;
+            color: white; border: none; padding: 18px 30px; border-radius: 8px;
+            font-size: 18px; font-weight: bold; cursor: pointer; transition: background-color 0.3s;
+        }
+        .button.easy { background-color: var(--easy-bg); }
+        .button.easy:hover { background-color: var(--easy-hover); }
+        .button.medium { background-color: var(--medium-bg); }
+        .button.medium:hover { background-color: var(--medium-hover); }
+        .button.hard { background-color: var(--hard-bg); }
+        .button.hard:hover { background-color: var(--hard-hover); }
+        .button.primary { background-color: #6200ea; }
+        .button.primary:hover { background-color: #3700b3; }
+
+        #achievement-text {
+            font-size: 1.2em; color: var(--star-filled); margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div id="welcome-screen" class="screen active">
+            <h2>Bienvenido al Juego de Gramática</h2>
+            <p>Elige una dificultad para poner a prueba tus conocimientos sobre los pronombres personales.</p>
+            <button class="button primary" onclick="showScreen('difficulty-screen')">Elegir Dificultad</button>
+        </div>
+
+        <div id="difficulty-screen" class="screen">
+            <h2>Elige tu Aventura</h2>
+            <button class="button easy" onclick="startGame('easy')">Fácil <br><small>(Los Simpson)</small></button>
+            <button class="button medium" onclick="startGame('medium')">Medio <br><small>(Rick y Morty)</small></button>
+            <button class="button hard" onclick="startGame('hard')">Difícil <br><small>(Harry Potter)</small></button>
+        </div>
+
+        <div id="game-area" class="screen">
+            <div id="stars-container" class="stars-container"></div>
+            <h2 id="game-title" style="margin-top: 0;"></h2>
+            <div id="drag-item" class="drag-item" draggable="true"></div>
+            <div id="drop-zones-container" class="drop-zones-container">
+                <div class="drop-zone" data-pronoun="he">He</div>
+                <div class="drop-zone" data-pronoun="she">She</div>
+                <div class="drop-zone" data-pronoun="it">It</div>
+                <div class="drop-zone" data-pronoun="they">They</div>
+                <div class="drop-zone" data-pronoun="we">We</div>
+                <div class="drop-zone" data-pronoun="you">You</div>
+            </div>
+            <div id="feedback-message" class="feedback"></div>
+        </div>
+
+        <div id="end-screen" class="screen">
+            <h2>¡Juego Terminado!</h2>
+            <div id="final-stars" class="stars-container"></div>
+            <p id="achievement-text"></p>
+            <p id="final-score" style="font-size: 1.2em;"></p>
+            <button class="button primary" onclick="showScreen('difficulty-screen')">Jugar de Nuevo</button>
+        </div>
+    </div>
+
+    <script>
+        // --- BANCO DE PREGUNTAS POR TEMA ---
+        const questionBanks = {
+            easy: {
+                title: "Tema: Los Simpson",
+                items: [
+                    { name: "Homer", pronoun: "he" },
+                    { name: "Marge", pronoun: "she" },
+                    { name: "The couch", pronoun: "it" },
+                    { name: "Bart & Lisa", pronoun: "they" },
+                    { name: "Maggie and I", pronoun: "we" },
+                    { name: "Mr. Burns", pronoun: "he" }
+                ]
+            },
+            medium: {
+                title: "Tema: Rick y Morty",
+                items: [
+                    { name: "Morty", pronoun: "he" },
+                    { name: "The Smith family", pronoun: "they" },
+                    { name: "The Portal Gun", pronoun: "it" },
+                    { name: "Summer", pronoun: "she" },
+                    { name: "Rick and I", pronoun: "we" },
+                    { name: "Jessica", pronoun: "she" },
+                    { name: "Birdperson", pronoun: "he" }
+                ]
+            },
+            hard: {
+                title: "Tema: Harry Potter",
+                items: [
+                    { name: "Hermione", pronoun: "she" },
+                    { name: "The Golden Snitch", pronoun: "it" },
+                    { name: "Ron and Harry", pronoun: "they" },
+                    { name: "Professor McGonagall", pronoun: "she" },
+                    { name: "The Dursleys", pronoun: "they" },
+                    { name: "Hagrid and I", pronoun: "we" },
+                    { name: "Dobby", pronoun: "he" },
+                    { name: "The Sorting Hat", pronoun: "it" }
+                ]
+            }
+        };
+        
+        let items = [];
+        let currentItemIndex;
+        let score;
+
+        const screens = document.querySelectorAll('.screen');
+        const dragItem = document.getElementById('drag-item');
+        const dropZones = document.querySelectorAll('.drop-zone');
+        // ... (resto de las constantes de elementos DOM) ...
+        const feedbackMessage = document.getElementById('feedback-message');
+        const starsContainer = document.getElementById('stars-container');
+        const finalStars = document.getElementById('final-stars');
+        const finalScore = document.getElementById('final-score');
+        const achievementText = document.getElementById('achievement-text');
+        const gameTitle = document.getElementById('game-title');
+
+
+        function showScreen(screenId) {
+            screens.forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function startGame(difficulty) {
+            const bank = questionBanks[difficulty];
+            items = bank.items;
+            gameTitle.textContent = bank.title;
+
+            currentItemIndex = 0;
+            score = 0;
+            items.sort(() => Math.random() - 0.5); 
+            
+            showScreen('game-area');
+            createStars();
+            loadItem();
+        }
+
+        function createStars() {
+            starsContainer.innerHTML = '';
+            for (let i = 0; i < items.length; i++) {
+                const star = document.createElement('span');
+                star.className = 'star';
+                star.textContent = '★';
+                starsContainer.appendChild(star);
+            }
+        }
+        
+        function updateStars() {
+            const starElements = starsContainer.querySelectorAll('.star');
+            starElements.forEach((star, index) => {
+                if (index < score) star.classList.add('earned');
+                else star.classList.remove('earned');
+            });
+        }
+
+        function loadItem() {
+            feedbackMessage.textContent = '';
+            if (currentItemIndex < items.length) {
+                dragItem.textContent = items[currentItemIndex].name;
+                dragItem.style.display = 'block';
+                dragItem.setAttribute('draggable', 'true');
+            } else {
+                showEndScreen();
+            }
+        }
+        
+        function showEndScreen() {
+            showScreen('end-screen');
+            finalStars.innerHTML = starsContainer.innerHTML;
+            finalScore.textContent = `Acertaste ${score} de ${items.length} preguntas.`;
+
+            if (score === items.length) {
+                achievementText.textContent = "¡PERFECTO! ¡Logro desbloqueado! 🌟";
+            } else if (score >= items.length * 0.7) {
+                achievementText.textContent = "¡Excelente! Eres un maestro de los pronombres.";
+            } else if (score >= items.length * 0.5) {
+                achievementText.textContent = "¡Muy bien! Sigue practicando para ser un experto.";
+            } else {
+                achievementText.textContent = "¡Buen intento! ¡La práctica hace al maestro!";
+            }
+        }
+
+        function handleDrop(isCorrect) {
+            dragItem.setAttribute('draggable', 'false');
+            if (isCorrect) {
+                score++;
+                feedbackMessage.textContent = "¡Correcto!";
+                feedbackMessage.className = 'feedback correct';
+                updateStars();
+
+                setTimeout(() => {
+                    currentItemIndex++;
+                    loadItem();
+                }, 1200);
+            } else {
+                feedbackMessage.textContent = "Ese no es... ¡Inténtalo de nuevo!";
+                feedbackMessage.className = 'feedback incorrect';
+                 setTimeout(() => {
+                    feedbackMessage.textContent = '';
+                    dragItem.setAttribute('draggable', 'true');
+                }, 1500);
+            }
+        }
+        
+        // Eventos de Drag & Drop
+        dragItem.addEventListener('dragstart', () => dragItem.classList.add('dragging'));
+        dragItem.addEventListener('dragend', () => dragItem.classList.remove('dragging'));
+
+        dropZones.forEach(zone => {
+            zone.addEventListener('dragover', e => {
+                e.preventDefault();
+                zone.classList.add('drag-over');
+            });
+            zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+            zone.addEventListener('drop', e => {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+                handleDrop(zone.dataset.pronoun === items[currentItemIndex].pronoun);
+            });
+        });
+        
+    </script>
+</body>
+</html>
